@@ -27,8 +27,8 @@ MANA_COLOR_LOWER  = (100, 60, 40)
 MANA_COLOR_UPPER  = (140, 255, 255)
 
 # --- Cooldowns (seconds) ---
-HEALTH_COOLDOWN = 0.5
-MANA_COOLDOWN   = 0.5
+HEALTH_COOLDOWN = 1.0
+MANA_COOLDOWN   = 1.0
 
 # --- Keys (French AZERTY keyboard) ---
 HEALTH_KEY = "&"

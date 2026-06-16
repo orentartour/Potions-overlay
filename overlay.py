@@ -22,6 +22,14 @@ class OverlayWindow:
         )
         self._label.pack(fill="both", expand=True)
 
+        # Drag & drop
+        self._drag_x = 0
+        self._drag_y = 0
+        self.root.bind("<ButtonPress-1>",   self._drag_start)
+        self.root.bind("<B1-Motion>",       self._drag_move)
+        self._label.bind("<ButtonPress-1>", self._drag_start)
+        self._label.bind("<B1-Motion>",     self._drag_move)
+
         self._poll()
 
     def _poll(self):
@@ -31,6 +39,15 @@ class OverlayWindow:
         else:
             self._label.config(text="◇ POE2 not detected", fg="#666666")
         self.root.after(200, self._poll)
+
+    def _drag_start(self, event):
+        self._drag_x = event.x_root - self.root.winfo_x()
+        self._drag_y = event.y_root - self.root.winfo_y()
+
+    def _drag_move(self, event):
+        x = event.x_root - self._drag_x
+        y = event.y_root - self._drag_y
+        self.root.geometry(f"+{x}+{y}")
 
     def run(self):
         self.root.mainloop()
