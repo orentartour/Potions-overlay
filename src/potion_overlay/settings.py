@@ -30,6 +30,15 @@ MANA_HSV_RANGES = [
     ((100, 60, 40), (140, 255, 255)),
 ]
 
+# The EMPTY life orb is dark and desaturated (sampled from the death screen:
+# V≈35, S≈43). We fire health on the PRESENCE of this colour at the threshold
+# line, rather than the ABSENCE of red — so an orb that is merely tinted
+# (poison / chaos) but still full does not produce a false "empty" trigger.
+HEALTH_EMPTY_HSV_RANGES = [
+    ((0, 0, 0), (180, 150, 95)),   # any hue, low saturation, dark
+]
+EMPTY_FILL_THRESHOLD = 0.5         # fire when >50% of the line is empty-coloured
+
 
 @dataclass
 class Settings:

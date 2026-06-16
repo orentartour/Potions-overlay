@@ -73,7 +73,11 @@ class StatusOverlay:
 
     # ── Refresh ────────────────────────────────────────────────────────────────
     def _poll(self):
-        if self._get_state().get("poe2_focused", False):
+        state = self._get_state()
+        if not state.get("active", True):
+            # Paused: no point showing detection info.
+            self._label.config(text="⏸ Paused", fg="#e0a030")
+        elif state.get("poe2_focused", False):
             self._label.config(text="◆ POE2 detected", fg="#50e050")
         else:
             self._label.config(text="◇ POE2 not detected", fg="#666666")

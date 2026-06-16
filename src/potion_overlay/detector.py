@@ -38,7 +38,8 @@ class Detector:
         return float(mask.sum()) / 255 / total if total else 0.0
 
     # ── Per-orb evaluation ────────────────────────────────────────────────────
-    def _below_threshold(self, max_xy, thr_xy, ranges) -> bool:
+    def _line_fraction(self, max_xy, thr_xy, ranges) -> float:
+        """Fraction of pixels matching *ranges* at the threshold line."""
         x = max_xy[0]
         y1, y2 = sorted((max_xy[1], thr_xy[1]))
         region = {
@@ -48,19 +49,23 @@ class Detector:
             "height": max(y2 - y1, 4),
         }
         img = self._grab(region)
-
-        # Look at the bottom slice (the threshold level). If it is no longer
-        # coloured, the liquid has dropped below the threshold point.
+        # Bottom slice = the threshold level.
         rows = max(2, img.shape[0] // 5)
         bottom = img[-rows:, :, :]
-        return self._fraction(bottom, ranges) < S.TRIGGER_FILL_THRESHOLD
+        return self._fraction(bottom, ranges)
 
     def health_below_threshold(self) -> bool:
-        return self._below_threshold(
-            self.cfg.health_max, self.cfg.health_thr, S.HEALTH_HSV_RANGES
+        # Fire on the PRESENCE of the empty (dark) orb colour at the line. This
+        # is robust to the orb being tinted (poison/chaos) while still full,
+        # which the old "absence of red" check would mistake for empty.
+        empty = self._line_fraction(
+            self.cfg.health_max, self.cfg.health_thr, S.HEALTH_EMPTY_HSV_RANGES
         )
+        return empty > S.EMPTY_FILL_THRESHOLD
 
     def mana_below_threshold(self) -> bool:
-        return self._below_threshold(
+        # Fire on the ABSENCE of blue at the line.
+        blue = self._line_fraction(
             self.cfg.mana_max, self.cfg.mana_thr, S.MANA_HSV_RANGES
         )
+        return blue < S.TRIGGER_FILL_THRESHOLD

@@ -46,7 +46,9 @@ class AutoPotionApp:
     # ── State helpers ─────────────────────────────────────────────────────────
     def _get_state(self) -> dict:
         with self._lock:
-            return dict(self._state)
+            state = dict(self._state)
+        state["active"] = self._active.is_set()
+        return state
 
     def _toggle(self):
         if self._active.is_set():
@@ -110,7 +112,31 @@ class AutoPotionApp:
         self.overlay.run()
 
 
+_instance_mutex = None  # kept alive for the process lifetime
+
+
+def _acquire_single_instance() -> bool:
+    """Return True if we are the only instance, False if one is already running.
+
+    Prevents stale/duplicate copies from firing flasks in the background (e.g.
+    pausing one window while another keeps pressing keys).
+    """
+    global _instance_mutex
+    import ctypes
+
+    ERROR_ALREADY_EXISTS = 183
+    _instance_mutex = ctypes.windll.kernel32.CreateMutexW(
+        None, False, "PotionOverlay_SingleInstance"
+    )
+    return ctypes.windll.kernel32.GetLastError() != ERROR_ALREADY_EXISTS
+
+
 def main():
+    if not _acquire_single_instance():
+        import tkinter.messagebox as mb
+        mb.showinfo("PotionOverlay", "PotionOverlay est déjà en cours d'exécution.")
+        return
+
     cfg = S.load()
     if not cfg.configured:
         # First launch: run the setup wizard. If the user closes it without
