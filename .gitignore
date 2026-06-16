@@ -1,3 +1,11 @@
 __pycache__/
 *.pyc
 *.png
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+
+# Local runtime settings (stored in %APPDATA% anyway)
+settings.json
