@@ -15,14 +15,15 @@ from pynput import keyboard as kb
 from . import settings as S
 from .calibrator import Calibrator
 from .detector import Detector
+from .onboarding import Onboarding, run_onboarding
 from .overlay import StatusOverlay
 from .presser import KeyPresser
 from .window_guard import is_poe2_focused
 
 
 class AutoPotionApp:
-    def __init__(self):
-        self.cfg = S.load()
+    def __init__(self, cfg: S.Settings | None = None):
+        self.cfg = cfg if cfg is not None else S.load()
         self.detector = Detector(self.cfg)
         self.presser = KeyPresser()
 
@@ -35,6 +36,7 @@ class AutoPotionApp:
 
         self.overlay = StatusOverlay(
             get_state=self._get_state,
+            on_setup=self._setup_wizard,
             on_calibrate=self._calibrate,
             on_toggle=self._toggle,
             on_quit=self._quit,
@@ -62,15 +64,22 @@ class AutoPotionApp:
 
     # ── Calibration (from overlay menu) ───────────────────────────────────────
     def _calibrate(self):
+        self._open_modal(lambda: Calibrator(self.cfg, master=self.overlay.root))
+
+    def _setup_wizard(self):
+        self._open_modal(lambda: Onboarding(self.cfg, master=self.overlay.root))
+
+    def _open_modal(self, factory):
+        """Open a Toplevel tool, pausing flask firing while it is open."""
         was_active = self._active.is_set()
-        self._active.clear()  # don't fire flasks while calibrating
-        cal = Calibrator(self.cfg, master=self.overlay.root)
+        self._active.clear()
+        tool = factory()
 
         def _resume(event):
-            if event.widget is cal.win and was_active:
+            if event.widget is tool.win and was_active:
                 self._active.set()
 
-        cal.win.bind("<Destroy>", _resume)
+        tool.win.bind("<Destroy>", _resume)
 
     # ── Monitor loop (daemon thread) ──────────────────────────────────────────
     def _monitor_loop(self):
@@ -102,4 +111,10 @@ class AutoPotionApp:
 
 
 def main():
-    AutoPotionApp().run()
+    cfg = S.load()
+    if not cfg.configured:
+        # First launch: run the setup wizard. If the user closes it without
+        # finishing, exit so it shows again next time.
+        if not run_onboarding(cfg):
+            return
+    AutoPotionApp(cfg).run()

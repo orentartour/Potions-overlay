@@ -55,6 +55,10 @@ class Settings:
     health_key: str = "&"
     mana_key: str = "é"
 
+    # Set to True once the onboarding wizard has completed. While False, the app
+    # shows the first-run setup instead of the lightweight overlay.
+    configured: bool = False
+
     # ── Convenience accessors ────────────────────────────────────────────────
     @property
     def health_max(self) -> tuple[int, int]:
@@ -103,3 +107,8 @@ def load() -> Settings:
 def save(settings: Settings) -> None:
     with open(settings_path(), "w", encoding="utf-8") as f:
         json.dump(asdict(settings), f, indent=2, ensure_ascii=False)
+
+
+def is_first_run() -> bool:
+    """True when the onboarding wizard has not been completed yet."""
+    return not load().configured

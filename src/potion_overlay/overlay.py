@@ -16,11 +16,13 @@ class StatusOverlay:
     def __init__(
         self,
         get_state: Callable[[], dict],
+        on_setup: Callable[[], None],
         on_calibrate: Callable[[], None],
         on_toggle: Callable[[], None],
         on_quit: Callable[[], None],
     ):
         self._get_state = get_state
+        self._on_setup = on_setup
         self._on_calibrate = on_calibrate
         self._on_toggle = on_toggle
         self._on_quit = on_quit
@@ -42,6 +44,7 @@ class StatusOverlay:
 
         # Right-click context menu
         self._menu = tk.Menu(self.root, tearoff=0)
+        self._menu.add_command(label="Configuration…", command=self._on_setup)
         self._menu.add_command(label="Calibrate…", command=self._on_calibrate)
         self._menu.add_command(label="Pause / Resume", command=self._on_toggle)
         self._menu.add_separator()

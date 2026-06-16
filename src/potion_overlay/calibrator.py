@@ -36,8 +36,12 @@ INSTRUCTIONS = (
     "  2. Life ACTIVATION (niveau où & se déclenche)\n"
     "  3. Mana MAX        (sommet de l'orbe mana à 100%)\n"
     "  4. Mana ACTIVATION (niveau où é se déclenche)\n\n"
-    "Appuie sur 'Capturer l'écran' puis clique les 4 points."
+    "Appuie sur 'Capturer le bas de l'écran' puis clique les 4 points."
 )
+
+# Only show the bottom slice of the screen (the orbs live in the bottom
+# corners). Generous margin above the orbs so they are never cut off.
+CAPTURE_BOTTOM_FRACTION = 0.45
 
 
 def _find_primary(monitors):
@@ -69,6 +73,7 @@ class Calibrator:
         self._photo = None
         self._scale = 1.0
         self._monitor = None
+        self._crop_top = 0  # captured region's top offset within the monitor
 
         tk.Label(self.win, text=INSTRUCTIONS, justify="left", fg="#cccccc",
                  bg="#1a1a1a", font=("Consolas", 9)).pack(padx=10, pady=(8, 2))
@@ -80,7 +85,7 @@ class Calibrator:
 
         btns = tk.Frame(self.win, bg="#1a1a1a")
         btns.pack(pady=4)
-        tk.Button(btns, text="Capturer l'écran", command=self._capture,
+        tk.Button(btns, text="Capturer le bas de l'écran", command=self._capture,
                   bg="#444", fg="white", relief="flat", padx=8, pady=4
                   ).pack(side="left", padx=6)
         self._undo_btn = tk.Button(btns, text="Annuler dernier", command=self._undo,
@@ -122,11 +127,20 @@ class Calibrator:
 
         with mss.mss() as sct:
             self._monitor = _find_primary(sct.monitors)
-            shot = sct.grab(self._monitor)
+            crop_h = int(self._monitor["height"] * CAPTURE_BOTTOM_FRACTION)
+            self._crop_top = self._monitor["height"] - crop_h
+            region = {
+                "left": self._monitor["left"],
+                "top": self._monitor["top"] + self._crop_top,
+                "width": self._monitor["width"],
+                "height": crop_h,
+            }
+            shot = sct.grab(region)
             img = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
 
-        max_w = int(self.win.winfo_screenwidth() * 0.85)
-        max_h = int(self.win.winfo_screenheight() * 0.80)
+        # Short wide banner → make it as large as the screen comfortably allows
+        max_w = int(self.win.winfo_screenwidth() * 0.92)
+        max_h = int(self.win.winfo_screenheight() * 0.82)
         self._scale = min(max_w / img.width, max_h / img.height)
         disp_w, disp_h = int(img.width * self._scale), int(img.height * self._scale)
 
@@ -144,7 +158,7 @@ class Calibrator:
         cx = self._canvas.canvasx(event.x)
         cy = self._canvas.canvasy(event.y)
         sx = int(cx / self._scale) + self._monitor["left"]
-        sy = int(cy / self._scale) + self._monitor["top"]
+        sy = int(cy / self._scale) + self._monitor["top"] + self._crop_top
         self._clicks.append((sx, sy))
 
         label, color = CLICK_LABELS[len(self._clicks) - 1]
@@ -167,9 +181,9 @@ class Calibrator:
     def _draw_strip(self, start_idx, color):
         (sx1, sy1), (sx2, sy2) = self._clicks[start_idx], self._clicks[start_idx + 1]
         cx1 = (sx1 - self._monitor["left"]) * self._scale
-        cy1 = (sy1 - self._monitor["top"]) * self._scale
+        cy1 = (sy1 - self._monitor["top"] - self._crop_top) * self._scale
         cx2 = (sx2 - self._monitor["left"]) * self._scale
-        cy2 = (sy2 - self._monitor["top"]) * self._scale
+        cy2 = (sy2 - self._monitor["top"] - self._crop_top) * self._scale
         self._canvas.create_line(cx1, cy1, cx2, cy2, fill=color, width=2,
                                  dash=(4, 3), tags=f"strip{start_idx}")
 
